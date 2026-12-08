@@ -26,6 +26,8 @@ export const COMMUNITY_POSTS = [
     caption: "Tbilisi from the hill above the Old Town, the cathedral glowing across the river." },
   { photo: "wall/london-park.jpg", name: "Marc", trip: "London", spent: "$700 · 4 days", handle: "@marc_3ttling",
     caption: "Plane trees, wet leaves, a park walk between pubs. London in November." },
+  { photo: "wall/montego-bay-cliff.jpg", name: "Chad", trip: "Montego Bay, Jamaica", spent: "$464 · 3 days", handle: "@idestroymeals",
+    caption: "Cliff edge over the Caribbean, nothing but blue to the horizon. Montego Bay in December." },
 ];
 
 export const COMMUNITY_COMMENTS = [
