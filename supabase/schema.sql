@@ -33,6 +33,12 @@ begin
   insert into public.profiles (id, email, name, city)
   values (new.id, new.email, coalesce(new.raw_user_meta_data->>'name', ''), nullif(new.raw_user_meta_data->>'city', ''))
   on conflict (id) do nothing;
+  -- students (.edu) get a free year of Plus, see migrations/2026-12-08-edu-plus.sql
+  if lower(coalesce(new.email, '')) ~ '\.edu(\.[a-z]{2,})?$|\.ac\.[a-z]{2,}$' then
+    insert into public.memberships (user_id, plan, source, interval, current_period_end)
+    values (new.id, 'plus', 'edu', 'year', now() + interval '1 year')
+    on conflict (user_id) do nothing;
+  end if;
   return new;
 end $$;
 drop trigger if exists on_auth_user_created on auth.users;
@@ -72,7 +78,7 @@ create policy "watches: owner all" on public.watches for all using (auth.uid() =
 create table if not exists public.memberships (
   user_id               uuid primary key references auth.users(id) on delete cascade,
   plan                  text not null default 'free' check (plan in ('free', 'plus', 'founder')),
-  source                text,                -- 'stripe' | 'code' | 'comp'
+  source                text,                -- 'stripe' | 'code' | 'comp' | 'edu' (student year)
   interval              text,                -- 'month' | 'year' | null
   current_period_end    timestamptz,         -- null = does not expire (code/comp)
   cancel_at_period_end  boolean not null default false,

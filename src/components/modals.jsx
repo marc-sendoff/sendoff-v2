@@ -186,6 +186,12 @@ export function SignInModal({ acct, origin, onClose, initialMode = "login" }) {
             🎁 The Launch Giveaway: sign up by Nov 8 and you're in the draw for a send for two. Rules →
           </a>
         )}
+        {mode === "signup" && (
+          <div style={{ margin: "0 0 12px", background: T.sun, color: T.ink, border: `2px solid ${T.ink}`,
+            borderRadius: 12, padding: "9px 12px", fontSize: 13, fontWeight: 800, lineHeight: 1.35 }}>
+            🎓 In college? Sign up with your .edu email and Sendoff+ is free for a year.
+          </div>
+        )}
         {mode === "login"
           ? <SignInBlock key="login" acct={acct} mode="login" title="Welcome back." sub="Pop your email in and we'll send you a link." />
           : <SignInBlock key="signup" acct={acct} mode="signup" origin={origin} title="New here?" sub="Free. Unlocks 2 more trips in every category, saves your city, your crew and the sends you've done, on every device." />}
@@ -290,7 +296,7 @@ export function PlusModal({ origin, acct, onClose, onUnlocked }) {
             </div>
           )}
           {!user ? (
-            <SignInBlock acct={acct} mode="signup" origin={origin} title="Sign in to get Sendoff+" sub="Plus lives on your account, so it works on your phone and your laptop. Already have one? Just use the same email." />
+            <SignInBlock acct={acct} mode="signup" origin={origin} title="Sign in to get Sendoff+" sub="Plus lives on your account, so it works on your phone and your laptop. In college? Use your .edu email and the first year is free." />
           ) : (
             <>
               <button onClick={checkout} disabled={busy} style={{ ...BIG_BTN(!busy), marginTop: 14 }}>
@@ -652,6 +658,7 @@ export function ProfileModal({ acct, opened, origin, onClose, onGetPlus, themeNa
               <span style={{ fontSize: 11.5, fontWeight: 700, opacity: 0.75 }}>
                 {membership?.source === "stripe"
                   ? (membership.cancel_at_period_end ? `ends ${nice(membership.current_period_end)}` : `renews ${nice(membership.current_period_end)}`)
+                  : membership?.source === "edu" ? `student year · until ${nice(membership.current_period_end)}`
                   : membership?.source === "code" ? "access code" : "active"}
               </span>
             </div>
