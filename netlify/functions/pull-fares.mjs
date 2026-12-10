@@ -1,13 +1,19 @@
-/* The fare refresh. Runs every 30 minutes and refreshes ONE origin per run,
-   rotating through the first ORIGINS_N metros in netlify/data/origins.json
-   (Florida first, then the big US cities), so the whole set turns over every
-   few hours and no single run comes near the function timeout.
+/* The fare refresh. Runs every 15 minutes and refreshes ONE origin per run,
+   rotating through HUBS below (Florida, the big US cities, and since the
+   world opened on Dec 10 the big world hubs too), so the whole set turns
+   over every ~7 hours and no single run comes near the function timeout.
+   Every other origin on the site gets the distance estimate in
+   src/data/config.js instead.
 
    Per origin (the one with the oldest pull): two "sweep" calls per month (origin + unique=true returns the
    cheapest fare to many destinations at once), then pairwise backfill for the
    destinations the sweep missed, until the time budget is spent. The result
    is merged over the previous pull so a thin night never blanks a city, and
    written to Netlify Blobs as fares/<ORIGIN>. /api/cheapest ranks from it.
+
+   The API's `market` is which country's searches the cached prices come
+   from; a Sydney origin priced from US searches is thin, so each hub uses
+   its own country's market and falls back to "us" if that returns nothing.
 
    Ported from gate/scripts/pull-cheapest.mjs on the old box, minus the
    history/"typical" tracking, which nothing on the site reads yet. */
@@ -20,7 +26,14 @@ const TRIPS = JSON.parse(readFileSync(new URL("../data/trips-snapshot.json", imp
 const WANTED = [...new Set(TRIPS.filter((t) => t.fly).map((t) => String(t.fly).toUpperCase()))].sort();
 const WANTED_SET = new Set(WANTED);
 
-const ORIGINS_N = Math.max(1, Number(process.env.FARES_ORIGINS_N) || 12);
+/* Rotation order. Never-pulled origins go first in this order, so the world
+   hubs sit near the top to get their first fares within the hour of a deploy.
+   FARES_ORIGINS (comma-separated codes) in the Netlify env overrides the list. */
+const HUBS = ["MIA", "MCO", "TPA", "JAX", "LON", "TYO", "SYD", "ATL", "NYC", "CHI", "LAX", "DFW",
+  "PAR", "YTO", "MEX", "WAS", "BOS", "SFO", "SAO", "DXB", "SIN", "BKK", "DEL", "MAD", "SEL", "FRA", "AMS", "ROM"];
+const ROTATION = (process.env.FARES_ORIGINS || "").split(",").map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z]{3}$/.test(c));
+const COUNTRY = new Map(ORIGINS.map((o) => [o.code, String(o.country || "us").toLowerCase()]));
+const marketOf = (origin) => COUNTRY.get(origin) || "us";
 const MONTHS = 2;
 const BUDGET_MS = 7500;   // the function has 10s; leave room to write
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000; // a fare not re-seen in a week drops out
@@ -56,15 +69,25 @@ export async function pullOrigin(origin, store, { budgetMs = BUDGET_MS } = {}) {
     const age = started - Date.parse(f?.seenAt ?? prev.updatedAt ?? 0);
     if (Number.isFinite(age) && age < KEEP_MS) fares[dest] = f;
   }
-  const base = { origin, market: "us" };
+  let market = marketOf(origin);
+  let base = { origin, market };
   let calls = 0;
-  for (const month of monthsAhead(MONTHS)) {
-    calls++;
-    absorb(fares, await tpRows({ ...base, departure_at: month, unique: "true", sorting: "route", limit: "1000" }), month, seenAt);
-    if (Date.now() - started > budgetMs) break;
-    calls++;
-    absorb(fares, await tpRows({ ...base, departure_at: month, sorting: "price", limit: "1000" }), month, seenAt);
-    if (Date.now() - started > budgetMs) break;
+  const sweep = async () => {
+    let got = 0;
+    for (const month of monthsAhead(MONTHS)) {
+      calls++;
+      got += absorb(fares, await tpRows({ ...base, departure_at: month, unique: "true", sorting: "route", limit: "1000" }), month, seenAt);
+      if (Date.now() - started > budgetMs) break;
+      calls++;
+      got += absorb(fares, await tpRows({ ...base, departure_at: month, sorting: "price", limit: "1000" }), month, seenAt);
+      if (Date.now() - started > budgetMs) break;
+    }
+    return got;
+  };
+  if ((await sweep()) === 0 && market !== "us" && Date.now() - started < budgetMs) {
+    console.error(`${origin}: nothing from market ${market}, retrying with us`);
+    market = "us"; base = { origin, market };
+    await sweep();
   }
   // backfill: oldest-or-missing destinations first, as many as the budget allows
   const stale = WANTED.filter((d) => d !== origin)
@@ -82,7 +105,7 @@ export async function pullOrigin(origin, store, { budgetMs = BUDGET_MS } = {}) {
     updatedAt: seenAt,
     source: "travelpayouts/aviasales v3 prices_for_dates (cached, indicative)",
     destinations: Object.keys(fares).length,
-    market: "us",
+    market,
     fareKind: "rt",
     fares,
   };
@@ -123,7 +146,7 @@ async function nextOrigin(store, list) {
 
 export default async (req) => {
   const store = getStore("fares");
-  const list = ORIGINS.slice(0, ORIGINS_N).map((o) => o.code);
+  const list = ROTATION.length ? ROTATION : HUBS;
   const url = new URL(req.url);
   const forced = url.searchParams.get("origin")?.toUpperCase();
   const origin = forced && /^[A-Z]{3}$/.test(forced) ? forced : await nextOrigin(store, list);
@@ -133,4 +156,4 @@ export default async (req) => {
   return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
 };
 
-export const config = { schedule: "0,30 * * * *" };   // every 30 min: each of the 12 origins refreshes every 6 hours
+export const config = { schedule: "*/15 * * * *" };   // every 15 min: each of the 28 hubs refreshes every ~7 hours
