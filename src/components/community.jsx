@@ -28,6 +28,8 @@ export const COMMUNITY_POSTS = [
     caption: "Plane trees, wet leaves, a park walk between pubs. London in November." },
   { photo: "wall/montego-bay-cliff.jpg", name: "Chad", trip: "Montego Bay, Jamaica", spent: "$464 · 3 days", handle: "@idestroymeals",
     caption: "Cliff edge over the Caribbean, nothing but blue to the horizon. Montego Bay in December." },
+  { photo: "wall/dhaka-calf.jpg", name: "Meshi", trip: "Dhaka, Bangladesh", spent: "$995", handle: "@meshijay",
+    caption: "Made a friend in a cowshed outside Dhaka. The far send on the wall so far." },
 ];
 
 export const COMMUNITY_COMMENTS = [
