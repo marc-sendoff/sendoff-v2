@@ -1,5 +1,6 @@
 import { T } from "../theme.js";
 import { AIRPORTS } from "./trips.js";
+import { WORLD_CITIES } from "./world-cities.js";
 
 /* ---------- display currency ----------
    Every number in the catalog is USD. The app sets the viewer's currency from
@@ -69,13 +70,52 @@ export function modeLabel(t, oc) {
   return `${flightH} hr flight`;
 }
 
+/* ---------- flight estimate when there is no live fare ----------
+   Every curated travel line in trips.js was priced FROM MIAMI. Once the
+   world opened (Dec 10) that number is meaningless from Sydney or Tokyo, so
+   when the puller has no live fare for this origin the flight is guessed
+   from distance instead. Round trip, economy, about a month out, fitted to
+   what the routes actually cost in Dec 2026:
+     MIA–TPA ~$90, MIA–NYC ~$180, MIA–LAX ~$300, MIA–LHR ~$585,
+     TYO–MIA ~$1,100, SYD–MIA ~$1,400, LON–PAR ~$150, MIA–NAS ~$150.
+   Crossing a border adds a flat $60 (short international hops cost more
+   than domestic ones of the same length). Live fares always win over this. */
+const COUNTRY_ALIAS = { uk: "united kingdom", usa: "united states", "united states of america": "united states",
+  uae: "united arab emirates", "czech republic": "czechia", "south korea": "korea, republic of" };
+const normCountry = (c) => { const k = String(c || "").trim().toLowerCase(); return COUNTRY_ALIAS[k] || k; };
+/* origin coords -> country name; curated US cities aren't in WORLD_CITIES so they fall through to United States */
+const ORIGIN_COUNTRY = new Map(WORLD_CITIES.map((w) => [`${w.lat},${w.lon}`, normCountry(w.name.slice(w.name.lastIndexOf(",") + 1))]));
+export const originCountry = (oc) => (oc ? ORIGIN_COUNTRY.get(`${oc[0]},${oc[1]}`) || "united states" : null);
+export function tripCountry(t) {
+  const c = String(t.city || "");
+  if (/,\s*[A-Z]{2}$/.test(c) || !c.includes(",")) return "united states";   // "Nashville, TN", "Yellowstone National Park"
+  return normCountry(c.slice(c.lastIndexOf(",") + 1));
+}
+export function fareEstimate(mi, intl = false) {
+  const longHaul = mi > 2500 ? 0.06 * (mi - 2500) : 0;
+  const border = intl && mi < 2500 ? 60 : 0;
+  return Math.max(60, Math.round((70 + 0.10 * mi + longHaul + border) / 5) * 5);
+}
+/* What the curated Miami line knows that distance doesn't: small islands and
+   remote spots (Cozumel, Roatán, the Faroes, Galápagos) cost more than their
+   mileage says. That premium is the curated line minus what the formula
+   would have guessed from Miami, and it travels with the trip to every origin. */
+const MIA = [25.76, -80.19];
+function destinationPremium(t, curatedTravel) {
+  const fromMia = fareEstimate(miles(MIA[0], MIA[1], t.lat, t.lon), tripCountry(t) !== "united states");
+  return Math.max(0, Math.round(curatedTravel - fromMia));
+}
+
 /* Origin-aware "where the money goes". The data's breakdown assumes a
    typical origin — re-figure the travel line from where you actually live.
    Gas math: round trip at ~$0.14/mi (25 mpg, $3.50/gal), split across the
    ACTUAL crew. Flyable trips are PRICED AS FLYING (the headline number must
    match what the Flights button shows) — when driving is cheaper, that comes
    back as driveGas/driveH so the UI can pitch the road trip as the savings
-   tip instead of silently baking it into the math (decided 2026-08-31). */
+   tip instead of silently baking it into the math (decided 2026-08-31).
+   The travel line is: the live fare if pricing.js found one (t.fareLive /
+   priceSource "live"), else the distance estimate above; the curated Miami
+   number only survives when there is no origin at all. */
 export function originBreakdown(t, oc, crew = 4) {
   const b = t.breakdown;
   const none = { mode: "fly", driveGas: null, driveH: null };
@@ -86,11 +126,15 @@ export function originBreakdown(t, oc, crew = 4) {
   const mi = miles(oc[0], oc[1], t.lat, t.lon);
   const split = Math.max(1, Math.round(crew) || 1);
   const gas = Math.max(20, Math.round((mi * 2 * 0.14) / split / 5) * 5);
+  const live = Boolean(t.fareLive) || t.priceSource === "live";
   let travel = b.travel, mode = "fly", driveGas = null, driveH = null;
   if (mi < 40) { travel = 15; mode = "local"; } /* you live there — it's rideshare money */
   else if (t.driveOnly) { travel = gas; mode = "drive"; }
-  else if (t.canDrive && mi / 62 <= 16 && gas < b.travel) {
-    driveGas = gas; driveH = Math.round(mi / 62); /* flying stays the priced path */
+  else {
+    if (!live) travel = fareEstimate(mi, originCountry(oc) !== tripCountry(t)) + destinationPremium(t, t.curatedTravel ?? b.travel);
+    if (t.canDrive && mi / 62 <= 16 && gas < travel) {
+      driveGas = gas; driveH = Math.round(mi / 62); /* flying stays the priced path */
+    }
   }
   const total = travel + b.stay + b.food + b.fun;
   return { breakdown: { ...b, travel }, total, local: mi < 40, mode, driveGas, driveH };

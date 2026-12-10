@@ -11,7 +11,9 @@
 
    - LIVE: when the cheapest data has a fare for this trip from this origin,
      the travel line IS that fare and the total is fare + ground.
-   - EST: otherwise the curated travel line stands. Labelled as an estimate.
+   - EST: otherwise the flight is estimated from distance (fareEstimate in
+     config.js) plus the trip's hard-to-reach premium. Labelled as an estimate.
+     The curated Miami line only shows when there is no origin at all.
    - Either way the stay line is split by crew (stayPerPerson below), and the
      existing drive-vs-fly logic in originBreakdown() still gets the last word
      (a $40 tank of gas beats a $180 fare when you can drive).
@@ -44,13 +46,14 @@ export function priceTrip(t, { oc = null, crew = 1, live = undefined } = {}) {
   if (!b) return { ...t, curatedCost: t.cost, priceSource: "est", fare: null, fareMonth: null };
   const fare = live && t.fly && Number.isFinite(live.farePerPerson) && live.farePerPerson > 0
     ? Math.round(live.farePerPerson) : null;
-  const pre = { ...t, breakdown: { ...b, travel: fare ?? b.travel, stay: stayPerPerson(b.stay, crew) } };
+  const pre = { ...t, fareLive: fare !== null, curatedTravel: b.travel, breakdown: { ...b, travel: fare ?? b.travel, stay: stayPerPerson(b.stay, crew) } };
   const adj = originBreakdown(pre, oc);
   return {
     ...t,
     cost: adj.total,
     breakdown: adj.breakdown,
     curatedCost: t.cost,
+    curatedTravel: b.travel,
     /* "live" only when the live fare survived as the travel line; if driving
        won, the number is our estimate again and says so */
     priceSource: fare !== null && adj.breakdown.travel === fare ? "live" : "est",
