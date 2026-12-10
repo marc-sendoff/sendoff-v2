@@ -4,7 +4,7 @@ const loadMotionFeatures = () => import("./motion-features.js").then((mod) => mo
 import { T, VIBES, SH, SPRING, applyTheme, DEFAULT_THEME } from "./theme.js";
 import { CITIES, TRIPS, AIRPORTS } from "./data/trips.js";
 import { shareText, giveawayOpen, foundersOfferOpen, holidayOn } from "./data/config.js";
-import { Snow, Lights, Fireplace } from "./components/Holiday.jsx";
+import { Snow, Lights } from "./components/Holiday.jsx";
 import { priceAll } from "./data/pricing.js";
 import { WORLD_CITIES } from "./data/cities.js";
 import { getCheapest } from "./utils/cheapest.js";
@@ -624,9 +624,6 @@ export default function Sendoff() {
 
       {view === "trips" && (<>
       <section style={{ maxWidth: 960, margin: "0 auto", padding: "26px 20px 8px", position: "relative" }}>
-        {/* Holiday season: the tree with the Sendoff present sits in the empty
-            space right of the headline on wide screens; phones have no room. */}
-        {holiday && <Fireplace />}
         <div style={{ fontFamily: "'Bricolage Grotesque', sans-serif", fontWeight: 800,
           fontSize: "clamp(27px, 6vw, 44px)", lineHeight: 1.32, letterSpacing: "-0.5px", maxWidth: 760 }}>
           I'm in <OriginSlot origin={origin} setOrigin={setOrigin} open={openSlot} setOpen={setOpenSlot}
