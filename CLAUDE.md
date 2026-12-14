@@ -172,5 +172,11 @@ money"). Emoji are part of the current visual language.
 
 - Trip photography is still destination stock, not real sends (the community
   wall has Marc's own).
+- **Trains (Europe + UK, Dec 14 2026)**: `trainOption` in `src/data/config.js` adds
+  "· or 2h40 train" to the card/sheet mode line, a 🚆 tip in the sheet, and a
+  "Trains" booking button, only when both ends have real rail, it's under ~6.5 h,
+  and the guessed train fare is no more than ~25% over the flight (the headline
+  price stays the flight). `PARTNER.omio` is blank, so the button goes to Rome2Rio
+  with no commission; join Omio in Travelpayouts and paste the tpk.lv link.
 - Live fares cover 12 origin cities; everywhere else shows the curated estimate
   with an "est." tag. Widen the pull before the US stage opens on Nov 15.
