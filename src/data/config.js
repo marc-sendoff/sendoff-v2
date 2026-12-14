@@ -65,8 +65,8 @@ const driveLabel = (mi) => (mi < 40
      1. both ends are in a country with real intercity rail (RAIL below),
      2. neither end is an island (Ibiza, Malta, Palma, Belfast...),
      3. it's about 6.5 hours or less, and
-     4. the guessed round-trip fare is no more than ~25% over the flight's —
-        the train is there to keep the price down, never to raise it.
+     4. (dropped Dec 14) price no longer gates it; the fare guess only picks
+        the wording of the sheet tip. The headline price stays the flight.
    UK <-> mainland means Eurostar, so only France, Belgium, Netherlands.
    Time is a rough centre-to-centre average of Europe's fast lines
    (London-Paris 2h40, Paris-Amsterdam 3h20, Berlin-Munich 3h50); the fare
@@ -111,10 +111,12 @@ export function trainOption(t, oc) {
   const uk = from === "united kingdom" && to === "united kingdom";
   const price = Math.round(((25 + 0.2 * mi) * (channel ? 1.5 : uk ? 1.3 : 1)) / 5) * 5;
   const flight = t.fareLive && t.breakdown ? t.breakdown.travel : fareEstimate(mi, from !== to);
-  if (price > flight * 1.25) return null;
   const h = Math.floor(hours), m = Math.round(((hours - h) * 60) / 10) * 10;
   const label = h === 0 ? `${Math.max(30, m)} min` : m === 60 ? `${h + 1}h` : m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
-  return { hours, label, price, flight, cheaper: price < flight * 0.85 };
+  /* Dec 14: Marc wants the train time on every Europe/UK card, so price no
+     longer hides it; it only changes the wording of the tip in the sheet. */
+  const driveH = Math.round(mi / 62 + (channel ? 1.5 : 0));
+  return { hours, label, price, flight, cheaper: price < flight * 0.85, pricier: price > flight * 1.25, driveH: driveH <= 12 ? driveH : null };
 }
 
 export function modeLabel(t, oc) {
@@ -125,7 +127,7 @@ export function modeLabel(t, oc) {
   if (mi < 40) return driveLabel(mi);                       // you live there: no one flies 10 miles
   if (t.driveOnly) return `${driveLabel(mi)} · split gas`;
   const train = trainOption(t, oc);
-  if (train) return `${flightH} hr flight · or ${train.label} train`;
+  if (train) return `${flightH}h flight · ${train.label} train${train.driveH ? ` · ${train.driveH}h drive` : ""}`;
   if (t.canDrive && driveH <= 16) return `${flightH} hr flight · or ${driveH} hr drive`;
   return `${flightH} hr flight`;
 }

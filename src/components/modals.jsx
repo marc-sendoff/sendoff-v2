@@ -437,7 +437,7 @@ export function Detail({ trip, origin, originCoords, friends, dates, member, isD
           {train && (
             <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 8, color: T.cobalt }}>
               🚆 Train works too: about {train.label} centre to centre, around {fmt(train.price)} round trip
-              {train.cheaper ? " — cheaper than flying, and no airport." : " — about what the flight costs, and no airport."}
+              {train.cheaper ? " — cheaper than flying, and no airport." : train.pricier ? " — usually a bit more than the flight, but no airport and you land downtown." : " — about what the flight costs, and no airport."}
             </div>
           )}
           <div style={{ fontSize: 13, fontWeight: 700, marginTop: 8, opacity: 0.65 }}>
