@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { m } from "motion/react";
 import { T, R, SH, SPRING } from "../theme.js";
 import { TRIPS } from "../data/trips.js";
-import { PLUS_PERKS, fmt, modeLabel, bookLinks, shareText, sendRequest, originBreakdown, giveawayOpen, foundersOfferOpen } from "../data/config.js";
+import { PLUS_PERKS, fmt, modeLabel, trainOption, bookLinks, shareText, sendRequest, originBreakdown, giveawayOpen, foundersOfferOpen } from "../data/config.js";
 import { senderSince } from "../lib/account.js";
 import { THEMES } from "../theme.js";
 import { useFounders, SeatCounter } from "./Founders.jsx";
@@ -351,6 +351,7 @@ export function PlusModal({ origin, acct, onClose, onUnlocked }) {
 export function Detail({ trip, origin, originCoords, friends, dates, member, isDone, onMarkDone, onJoin, onClose, wheelBonus = 0, onBook, watching = false, onWatch, onInvite }) {
   const adj = originBreakdown(trip, originCoords, friends);
   const links = bookLinks(trip, origin, originCoords, friends, dates);
+  const train = trainOption(trip, originCoords);
   const [shared, setShared] = useState(false);
   /* Send Points for booking the wheel's pick: "offered" until the first
      booking search opens, then whatever the server actually banked. */
@@ -429,6 +430,14 @@ export function Detail({ trip, origin, originCoords, friends, dates, member, isD
             <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 8, color: T.cobalt }}>
               🚗 Money hack: road-trip it and "getting there" drops to ~{fmt(adj.driveGas)} —
               gas{friends > 1 ? ` split ${friends} ways` : ""}, about {adj.driveH} hr each way.
+            </div>
+          )}
+          {/* Europe + UK: the train when it costs about the same as the flight
+              (or less) and lands downtown — see trainOption in config.js */}
+          {train && (
+            <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 8, color: T.cobalt }}>
+              🚆 Train works too: about {train.label} centre to centre, around {fmt(train.price)} round trip
+              {train.cheaper ? " — cheaper than flying, and no airport." : " — about what the flight costs, and no airport."}
             </div>
           )}
           <div style={{ fontSize: 13, fontWeight: 700, marginTop: 8, opacity: 0.65 }}>

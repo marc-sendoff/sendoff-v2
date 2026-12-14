@@ -59,6 +59,64 @@ const driveLabel = (mi) => (mi < 40
   ? `${Math.max(30, Math.round((mi / 30) * 60 / 5) * 5)} min drive`   // never under 30: city traffic is real
   : `${Math.max(1, Math.round(mi / 62))} hr drive`);
 
+/* ---------- trains: Europe + UK (added 2026-12-14) ----------
+   From a European origin to a European send the train is often as cheap as
+   the flight and lands in the city centre. It is offered only when:
+     1. both ends are in a country with real intercity rail (RAIL below),
+     2. neither end is an island (Ibiza, Malta, Palma, Belfast...),
+     3. it's about 6.5 hours or less, and
+     4. the guessed round-trip fare is no more than ~25% over the flight's —
+        the train is there to keep the price down, never to raise it.
+   UK <-> mainland means Eurostar, so only France, Belgium, Netherlands.
+   Time is a rough centre-to-centre average of Europe's fast lines
+   (London-Paris 2h40, Paris-Amsterdam 3h20, Berlin-Munich 3h50); the fare
+   is a fit to advance round trips (Madrid-Barcelona ~$90, Rome-Florence
+   ~$55, London-Paris ~$100, London-Edinburgh ~$130). The headline price
+   stays the flight, like the road-trip hack. */
+const RAIL = new Set(["united kingdom", "france", "spain", "portugal", "italy", "germany", "netherlands", "belgium",
+  "switzerland", "austria", "czechia", "poland", "hungary", "denmark", "sweden", "norway", "slovenia", "croatia", "slovakia", "luxembourg"]);
+const EUROSTAR = new Set(["france", "belgium", "netherlands"]);
+const ISLAND_ORIGIN = /^(palma|ibiza|menorca|tenerife|las palmas|lanzarote|fuerteventura|funchal|ponta delgada|cagliari|olbia|alghero|palermo|catania|trapani|belfast|derry|isle of man|jersey|guernsey|ajaccio|bastia|calvi|figari|bornholm|longyearbyen|kirkwall|sumburgh|stornoway)\b/i;
+const ISLAND_TRIP = new Set(["ibiza", "malta", "canary", "santorini", "corfu", "iceland", "dublin", "croatia", "dubrovnik"]);
+const ORIGIN_NAME = new Map(WORLD_CITIES.map((w) => [`${w.lat},${w.lon}`, w.name]));
+/* Straight-line miles -> hours. Fast flat corridors run near 1.25x the
+   crow-flies distance at ~100 mph average; the Alps, the Baltic, and lines
+   without high-speed track (Spain-Portugal, Germany-Poland) are much slower.
+   Fitted to real timetables: Madrid-Barcelona 2h30, Berlin-Prague 4h,
+   Milan-Paris 7h, Berlin-Copenhagen 7h, Madrid-Lisbon 10h (dropped). */
+const REGION = { "united kingdom": "uk", france: "core", belgium: "core", netherlands: "core", luxembourg: "core", germany: "core",
+  switzerland: "alps", austria: "alps", italy: "it", spain: "es", portugal: "pt", denmark: "nordic", sweden: "nordic", norway: "nordic",
+  poland: "east", czechia: "east", hungary: "east", slovakia: "east", slovenia: "east", croatia: "east" };
+const ROUTE = { "uk-uk": 1.3, "core-uk": 1.25, "core-core": 1.25, "core-es": 1.35, "alps-core": 1.3, "core-it": 1.5, "core-east": 2.0,
+  "alps-alps": 1.3, "alps-it": 1.5, "alps-east": 1.6, "alps-es": 2.0, "it-it": 1.25, "east-it": 2.0, "east-east": 1.6,
+  "es-es": 1.0, "es-pt": 2.5, "pt-pt": 1.3, "es-it": 3.0, "nordic-nordic": 1.4 };
+function routeFactor(a, b) {
+  const [x, y] = [REGION[a], REGION[b]].sort();
+  return ROUTE[`${x}-${y}`] ?? (x === "nordic" || y === "nordic" ? 3.0 : 2.5);
+}
+export function trainOption(t, oc) {
+  if (!oc || t.driveOnly) return null;
+  const from = originCountry(oc), to = tripCountry(t);
+  if (!RAIL.has(from) || !RAIL.has(to)) return null;
+  if (ISLAND_TRIP.has(t.id) || ISLAND_ORIGIN.test(ORIGIN_NAME.get(`${oc[0]},${oc[1]}`) || "")) return null;
+  const channel = (from === "united kingdom") !== (to === "united kingdom");
+  if (channel && !(EUROSTAR.has(from) || EUROSTAR.has(to))) return null;
+  const mi = miles(oc[0], oc[1], t.lat, t.lon);
+  if (mi < 40) return null;
+  /* Eurostar leaves from London: the rest of the UK changes there (+1.5 h) */
+  const ukCity = from === "united kingdom" ? ORIGIN_NAME.get(`${oc[0]},${oc[1]}`) || "" : String(t.city || "");
+  const changeInLondon = channel && !/^London\b/.test(ukCity);
+  const hours = (mi * routeFactor(from, to)) / 100 + (changeInLondon ? 1.5 : 0);
+  if (hours > 6.5) return null;
+  const uk = from === "united kingdom" && to === "united kingdom";
+  const price = Math.round(((25 + 0.2 * mi) * (channel ? 1.5 : uk ? 1.3 : 1)) / 5) * 5;
+  const flight = t.fareLive && t.breakdown ? t.breakdown.travel : fareEstimate(mi, from !== to);
+  if (price > flight * 1.25) return null;
+  const h = Math.floor(hours), m = Math.round(((hours - h) * 60) / 10) * 10;
+  const label = h === 0 ? `${Math.max(30, m)} min` : m === 60 ? `${h + 1}h` : m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+  return { hours, label, price, flight, cheaper: price < flight * 0.85 };
+}
+
 export function modeLabel(t, oc) {
   if (!oc) return t.driveOnly ? "road trip · split gas" : "flight";
   const mi = miles(oc[0], oc[1], t.lat, t.lon);
@@ -66,6 +124,8 @@ export function modeLabel(t, oc) {
   const flightH = Math.max(1, mi / 480 + 0.6).toFixed(1);
   if (mi < 40) return driveLabel(mi);                       // you live there: no one flies 10 miles
   if (t.driveOnly) return `${driveLabel(mi)} · split gas`;
+  const train = trainOption(t, oc);
+  if (train) return `${flightH} hr flight · or ${train.label} train`;
   if (t.canDrive && driveH <= 16) return `${flightH} hr flight · or ${driveH} hr drive`;
   return `${flightH} hr flight`;
 }
@@ -88,6 +148,7 @@ const ORIGIN_COUNTRY = new Map(WORLD_CITIES.map((w) => [`${w.lat},${w.lon}`, nor
 export const originCountry = (oc) => (oc ? ORIGIN_COUNTRY.get(`${oc[0]},${oc[1]}`) || "united states" : null);
 export function tripCountry(t) {
   const c = String(t.city || "");
+  if (/,\s*UK$/.test(c)) return "united kingdom";   // "London, UK" — two capitals, but not a state
   if (/,\s*[A-Z]{2}$/.test(c) || !c.includes(",")) return "united states";   // "Nashville, TN", "Yellowstone National Park"
   return normCountry(c.slice(c.lastIndexOf(",") + 1));
 }
@@ -201,6 +262,7 @@ export const PARTNER = {
   gettransfer: "https://gettransfer.tpk.lv/zwUZenfu",   // airport rides
   gocity:      "https://gocity.tpk.lv/Huu45SLc",   // city passes
   wegotrip:    "https://wegotrip.tpk.lv/x5gPZwS7",   // audio tours
+  omio:        "",   // ← trains in Europe: join Omio in Travelpayouts, paste the tpk.lv link. Blank = Rome2Rio compare link, no commission
 };
 
 /* --- Deep links (2026-08-29): land people on RESULTS for their exact trip
@@ -253,6 +315,13 @@ export function bookLinks(t, origin, oc, friends, dates) {
     links.push({ label: "Compare flights", sub: `Same route, ${when} — check both prices`,
       emoji: "🔍", color: "#B8A9E8",
       url: deepFlights(originCode, t.fly, dates, friends) || PARTNER.aviasales });
+  }
+  const train = trainOption(t, oc);
+  if (train) {
+    const originCity = String(origin).split(",")[0].trim();
+    links.push({ label: "Trains", sub: `${originCity} → ${cityOnly}, about ${train.label} centre to centre${PARTNER.omio ? "" : " — every operator, one search"}`,
+      emoji: "🚆", color: "#C9E4A0",
+      url: PARTNER.omio || `https://www.rome2rio.com/s/${encodeURIComponent(originCity)}/${encodeURIComponent(cityOnly)}` });
   }
   if (PARTNER.klook) {
     links.push({ label: "Stays", sub: `${cityOnly} results open ready — ${friends} ${friends === 1 ? "guest" : "guests"}, ${when}`,
