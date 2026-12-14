@@ -22,6 +22,8 @@ export const COMMUNITY_POSTS = [
     caption: "Morning espresso on the back of a Piaggio Ape. Puglia does mornings right." },
   { photo: "wall/nashville-broadway.jpg", name: "Marc", trip: "Nashville", spent: "$266 · 3 days", handle: "@marc_3ttling",
     caption: "Broadway at night. Live band in every bar, no cover anywhere." },
+  { photo: "wall/key-largo-caribbean-club.jpg", name: "Enzo, Brian & the lads", trip: "Key West", spent: "$150 · 2 days", handle: "@enzorodro06",
+    caption: "Key Leonida, the real one. Caribbean Club in Key Largo on the way down, Mallory Square at sunset." },
   { photo: "wall/tbilisi-narikala.jpg", name: "Vince", trip: "Tbilisi, Georgia", spent: "$1,084 · 4 days", handle: "@vincent_flaminio",
     caption: "Tbilisi from the hill above the Old Town, the cathedral glowing across the river." },
   { photo: "wall/london-park.jpg", name: "Marc", trip: "London", spent: "$700 · 4 days", handle: "@marc_3ttling",
