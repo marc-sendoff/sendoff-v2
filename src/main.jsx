@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import Landing from "./Landing.jsx";
+import Shutdown, { seenShutdown } from "./Shutdown.jsx";
 import { hasLaunched, launchDayPassed } from "./data/rollout.js";
 import "./index.css";
 import "./analytics.js";
@@ -41,8 +42,19 @@ if (PREVIEW || (SHOW_APP && !launchDayPassed())) {
   document.head.appendChild(m);
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  SHOW_APP
+/* ============ SHUTDOWN (Dec 14 2026) ============
+   The notice in src/Shutdown.jsx is the first thing every visitor sees, once
+   per browser session. "Continue to the site" goes through to the app so
+   people can reach their saved trips until the site closes. Set SHUTDOWN to
+   false to take it off; a sign-in link still skips it so the login finishes. */
+const SHUTDOWN = true;
+
+function Root() {
+  const [seen, setSeen] = React.useState(() => seenShutdown());
+  if (SHUTDOWN && !seen && !AUTH_RETURN) return <Shutdown onContinue={() => setSeen(true)} />;
+  return SHOW_APP
     ? <Suspense fallback={null}><Sendoff /></Suspense>
-    : <Landing />
-);
+    : <Landing />;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Root />);
