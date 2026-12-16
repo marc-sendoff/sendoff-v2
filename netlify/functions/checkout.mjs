@@ -8,6 +8,8 @@ import { json } from "../lib/tp.mjs";
 
 export default async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
+  /* Shutdown (Dec 15 2026): no new memberships, whatever the page sends. */
+  return json({ ok: false, error: "Sendoff+ is closed to new members. Sendoff shuts down December 31, 2026." }, 410);
   const user = await userFromRequest(req);
   if (!user) return json({ ok: false, error: "sign in first" }, 401);
   let plan = "month", back = "/";

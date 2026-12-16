@@ -15,6 +15,9 @@ import FlightPrices from "./FlightPrices.jsx";
 
 /* Launch-week giveaway window, Nov 1–8 2026 (any time zone's Nov 8 counts). */
 const GIVEAWAY_OPEN = giveawayOpen();
+/* Shutdown (Dec 15 2026): nobody can buy Sendoff+ any more. The pitch modal
+   says so instead of showing prices; /api/checkout refuses too. */
+const PLUS_CLOSED = true;
 
 /* "2026-10" -> "October". Fare months come from the nightly pull. */
 function monthLabel(ym) {
@@ -277,6 +280,13 @@ export function PlusModal({ origin, acct, onClose, onUnlocked }) {
               </div>
             </div>
           ))}
+          {PLUS_CLOSED ? (
+            <div style={{ marginTop: 14, border: `2px solid ${T.ink}`, borderRadius: 14, padding: "14px 16px", fontSize: 14, fontWeight: 600, lineHeight: 1.45 }}>
+              <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>Sendoff+ is closed to new members.</div>
+              Sendoff is shutting down on December 31, 2026. Everyone who paid for Sendoff+ gets a full refund to their card, automatically, within 7 days.
+              Questions: <a href="mailto:support@sendofftrips.com" style={{ color: T.ink }}>support@sendofftrips.com</a>
+            </div>
+          ) : (<>
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
             {[["mo", "$4.99", "/month"], ["yr", "$40", "/year · save 33%"]].map(([id, price, per]) => (
               <m.button key={id} onClick={() => setPlan(id)} whileTap={{ scale: 0.97 }} transition={SPRING}
@@ -341,6 +351,7 @@ export function PlusModal({ origin, acct, onClose, onUnlocked }) {
               )}
             </>
           )}
+          </>)}
         </div>
     </ModalShell>
   );
