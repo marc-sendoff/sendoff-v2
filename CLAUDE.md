@@ -170,6 +170,13 @@ money"). Emoji are part of the current visual language.
 
 ## Known issues / open decisions
 
+- **SHUTDOWN (Dec 14–15 2026)**: Sendoff closes December 31, 2026. `src/Shutdown.jsx`
+  is the first screen every visitor sees (once per session; `SHUTDOWN` flag in
+  `src/main.jsx`). Sendoff+ is closed: `PLUS_CLOSED` in `src/components/modals.jsx`
+  and `/api/checkout` returns 410. Stripe: the only outside-looking payment ($40,
+  Nov 5) was refunded in full and its subscription cancelled on Dec 15; no active
+  subscriptions remain. The 5 Supabase memberships are comps/access codes.
+
 - Trip photography is still destination stock, not real sends (the community
   wall has Marc's own).
 - **Trains (Europe + UK, Dec 14 2026)**: `trainOption` in `src/data/config.js` adds
